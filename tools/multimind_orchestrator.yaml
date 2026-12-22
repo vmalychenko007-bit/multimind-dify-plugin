@@ -62,14 +62,14 @@ parameters:
   - name: base_url
     type: string
     required: false
-    default: "https://openai.com"
+    default: "https://api.openai.com/v1"
     label:
       en_US: "API Base URL"
       zh_Hans: "API 基础地址"
       pt_BR: "URL Base da API"
       ja_JP: "API ベース URL"
     human_description:
-      en_US: "Base URL of the OpenAI-compatible API (e.g., https://openai.com or https://groq.com)."
+      en_US: "Base URL of the OpenAI-compatible API (e.g., https://api.openai.com/v1 or https://api.openai.com/v1)."
       zh_Hans: "OpenAI 兼容 API 的基础 URL。"
       pt_BR: "URL base da API compatível com OpenAI."
       ja_JP: "OpenAI 互換 API のベース URL。"

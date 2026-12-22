@@ -1,4 +1,4 @@
-﻿# MultiMind Orchestrator
+# MultiMind Orchestrator
 
 **MultiMind Orchestrator** is a lightweight DAG (Directed Acyclic Graph) multi-agent execution tool for Dify. It allows you to define custom teams of specialized AI agents, connect them into directed workflows, and execute them sequentially in topological order—automatically passing parent outputs as context to downstream agents.
 
@@ -8,6 +8,12 @@
 - **Context Chaining:** Aggregates outputs from all parent nodes and injects them into child agents as structured context.
 - **OpenAI-Compatible Support:** Works with OpenAI, Groq, DeepSeek, OpenRouter, or any custom HTTPS OpenAI-compatible `/chat/completions` endpoint.
 - **Step-by-Step Telemetry:** Returns both a formatted final summary and a detailed JSON execution trace with per-agent latency and status.
+
+## Setup
+
+1. Install **MultiMind Orchestrator** from the Dify Marketplace (or upload the `.difypkg` package in Dify Studio).
+2. Add the **MultiMind Orchestrator** tool node to your Chatflow or Workflow.
+3. Enter your `api_key`, configure `base_url` if using a non-OpenAI provider, and paste your agent DAG JSON into `workflow_json`.
 
 ## Parameters
 

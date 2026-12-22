@@ -9,7 +9,7 @@ import httpx
 from dify_plugin import Tool
 from dify_plugin.entities.tool import ToolInvokeMessage
 
-DEFAULT_BASE_URL = "https://" + "https://openai.com"
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
 
 class MultimindOrchestratorTool(Tool):
@@ -113,7 +113,7 @@ class MultimindOrchestratorTool(Tool):
 
         response = client.post(f"{base_url}/chat/completions", json=payload, headers=headers)
         if response.status_code >= 400:
-            raise RuntimeError(f"LLM API error ({response.status_code}): {response.text[:300]}")
+            raise RuntimeError(f"LLM API request failed with HTTP status {response.status_code}")
 
         body = response.json()
         choices = body.get("choices", [])

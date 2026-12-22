@@ -1,4 +1,4 @@
-﻿version: 0.0.1
+version: 0.0.1
 type: plugin
 tags:
   - agent
@@ -19,7 +19,15 @@ icon: icon.svg
 icon_dark: icon-dark.svg
 resource:
   memory: 268435456
-  permission: {}
+  permission:
+    network:
+      domains:
+        - openai.com
+        - groq.com
+        - api.openai.com
+        - api.groq.com
+        - api.deepseek.com
+        - openrouter.ai
 plugins:
   tools:
     - provider/multimind_orchestrator.yaml
@@ -32,8 +40,9 @@ meta:
     language: python
     version: "3.12"
     entrypoint: main
-  minimum_dify_version: null
+  minimum_dify_version: "1.0.0"
 created_at: 2026-12-20T15:58:45.6357473+02:00
 privacy: PRIVACY.md
 repo: https://github.com/vmalychenko007-bit/multimind-dify-plugin
+contact: vmalychenko007@gmail.com
 verified: false
