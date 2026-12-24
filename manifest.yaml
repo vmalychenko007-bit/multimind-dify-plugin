@@ -1,4 +1,4 @@
-version: 0.0.1
+version: 0.0.2
 type: plugin
 tags:
   - agent
@@ -19,20 +19,12 @@ icon: icon.svg
 icon_dark: icon-dark.svg
 resource:
   memory: 268435456
-  permission:
-    network:
-      domains:
-        - openai.com
-        - groq.com
-        - api.openai.com
-        - api.groq.com
-        - api.deepseek.com
-        - openrouter.ai
+  permission: {}
 plugins:
   tools:
     - provider/multimind_orchestrator.yaml
 meta:
-  version: 0.0.1
+  version: 0.0.2
   arch:
     - amd64
     - arm64
