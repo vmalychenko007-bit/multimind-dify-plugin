@@ -1,4 +1,4 @@
-version: 0.0.2
+version: 0.0.3
 type: plugin
 tags:
   - agent
@@ -24,7 +24,7 @@ plugins:
   tools:
     - provider/multimind_orchestrator.yaml
 meta:
-  version: 0.0.2
+  version: 0.0.1
   arch:
     - amd64
     - arm64
@@ -32,9 +32,7 @@ meta:
     language: python
     version: "3.12"
     entrypoint: main
-  minimum_dify_version: "1.0.0"
-created_at: 2026-12-20T15:58:45.6357473+02:00
+  minimum_dify_version: "1.14.2"
+created_at: "2026-12-20T13:58:45Z"
 privacy: PRIVACY.md
 repo: https://github.com/vmalychenko007-bit/multimind-dify-plugin
-contact: vmalychenko007@gmail.com
-verified: false
