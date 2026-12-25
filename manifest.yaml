@@ -16,7 +16,6 @@ description:
   zh_Hans: Multi-agent workflow orchestrator
   pt_BR: Multi-agent workflow orchestrator
 icon: icon.svg
-icon_dark: icon-dark.svg
 resource:
   memory: 268435456
   permission:
