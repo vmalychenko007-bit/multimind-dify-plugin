@@ -45,7 +45,7 @@ parameters:
     llm_description: "JSON string defining the agent nodes and directed edges."
     form: form
   - name: api_key
-    type: secret-input
+    type: string
     required: true
     label:
       en_US: "LLM API Key"
