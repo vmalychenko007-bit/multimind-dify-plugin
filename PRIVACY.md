@@ -19,4 +19,4 @@ During execution, the plugin processes only the inputs explicitly provided by th
 To generate agent responses, the plugin sends HTTPS `POST` requests directly from your Dify runtime environment to the LLM provider endpoint specified in `base_url` (e.g., OpenAI, Groq, DeepSeek, or OpenRouter) using your provided `api_key`. Data handling by those endpoints is governed by the privacy policy of the respective LLM provider you choose.
 
 ## 5. Contact
-For questions, bug reports, or privacy inquiries, please open an issue on GitHub: [https://github.com](https://github.com).
+For questions, bug reports, or privacy inquiries, please open an issue on GitHub: [https://github.com/vmalychenko007-bit/multimind-dify-plugin](https://github.com/vmalychenko007-bit/multimind-dify-plugin).

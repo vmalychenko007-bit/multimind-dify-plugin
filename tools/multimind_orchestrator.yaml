@@ -45,7 +45,7 @@ parameters:
     llm_description: "JSON string defining the agent nodes and directed edges."
     form: form
   - name: api_key
-    type: string
+    type: secret-input
     required: true
     label:
       en_US: "LLM API Key"
@@ -69,7 +69,7 @@ parameters:
       pt_BR: "URL Base da API"
       ja_JP: "API ベース URL"
     human_description:
-      en_US: "Base URL of the OpenAI-compatible API (e.g., https://api.openai.com/v1 or https://api.openai.com/v1)."
+      en_US: "Base URL of the OpenAI-compatible API (e.g., https://api.openai.com/v1 or https://api.deepseek.com/v1)."
       zh_Hans: "OpenAI 兼容 API 的基础 URL。"
       pt_BR: "URL base da API compatível com OpenAI."
       ja_JP: "OpenAI 互換 API のベース URL。"
