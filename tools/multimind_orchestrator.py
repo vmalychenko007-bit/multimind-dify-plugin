@@ -83,8 +83,8 @@ class MultimindOrchestratorTool(Tool):
     def _call_llm(
         self,
         client: httpx.Client,
-        base_url: str,
-        api_key: str,
+        default_base_url: str,
+        default_api_key: str,
         node: dict[str, Any],
         task: str,
         context: str,
@@ -92,6 +92,11 @@ class MultimindOrchestratorTool(Tool):
         model = str(node.get("model") or "gpt-4o-mini").strip()
         system_prompt = str(node.get("system_prompt") or "You are a helpful AI assistant.").strip()
         temperature = float(node.get("temperature", 0.7))
+
+        base_url = self._validate_base_url(str(node.get("base_url") or default_base_url))
+        api_key = str(node.get("api_key") or default_api_key).strip()
+        if not api_key:
+            raise ValueError(f"Node '{node.get('id')}' has no api_key (neither local nor global)")
 
         user_content = task
         if context:
@@ -124,15 +129,13 @@ class MultimindOrchestratorTool(Tool):
     def _invoke(self, tool_parameters: dict[str, Any]) -> Generator[ToolInvokeMessage, None, None]:
         task = str(tool_parameters.get("task") or "").strip()
         workflow_raw = str(tool_parameters.get("workflow_json") or "").strip()
-        api_key = str(tool_parameters.get("api_key") or "").strip()
-        base_url = self._validate_base_url(str(tool_parameters.get("base_url") or ""))
+        default_api_key = str(tool_parameters.get("api_key") or "").strip()
+        default_base_url = self._validate_base_url(str(tool_parameters.get("base_url") or ""))
 
         if not task:
             raise ValueError("Parameter 'task' cannot be empty")
         if not workflow_raw:
             raise ValueError("Parameter 'workflow_json' cannot be empty")
-        if not api_key:
-            raise ValueError("Parameter 'api_key' cannot be empty")
 
         wf = self._parse_workflow(workflow_raw)
         results: dict[str, str] = {}
@@ -154,7 +157,7 @@ class MultimindOrchestratorTool(Tool):
                 )
 
                 start = time.perf_counter()
-                answer = self._call_llm(client, base_url, api_key, node, task, context)
+                answer = self._call_llm(client, default_base_url, default_api_key, node, task, context)
                 duration = round(time.perf_counter() - start, 2)
 
                 results[node_id] = answer
