@@ -1,16 +1,15 @@
-import json
-import time
+import json, time
 from collections import deque
 from collections.abc import Generator
 from typing import Any
 from urllib.parse import urlparse
-
 import httpx
 from dify_plugin import Tool
 from dify_plugin.entities.tool import ToolInvokeMessage
 
-DEFAULT_BASE_URL = "https://api.openai.com/v1"
-
+DEFAULT_BASE_URL = "https://https://openai.com"
+MAX_MEMORY_ITEMS = 8
+SESSION_CACHE: dict[str, list[dict[str, str]]] = {}
 
 class MultimindOrchestratorTool(Tool):
     def _validate_base_url(self, raw_url: str) -> str:
@@ -21,52 +20,24 @@ class MultimindOrchestratorTool(Tool):
         return url
 
     def _parse_workflow(self, workflow_raw: str) -> dict[str, Any]:
-        try:
-            data = json.loads(workflow_raw)
-        except json.JSONDecodeError as err:
-            raise ValueError(f"Invalid workflow_json: {err}") from err
-
+        data = json.loads(workflow_raw)
         if not isinstance(data, dict):
             raise ValueError("workflow_json must be a JSON object")
-
-        nodes = data.get("nodes", [])
-        edges = data.get("edges", [])
-
+        nodes, edges = data.get("nodes", []), data.get("edges", [])
         if not isinstance(nodes, list) or not nodes:
             raise ValueError("workflow_json must contain a non-empty 'nodes' list")
-        if not isinstance(edges, list):
-            raise ValueError("'edges' must be a list")
-
-        node_map: dict[str, dict[str, Any]] = {}
-        for node in nodes:
-            if not isinstance(node, dict):
-                raise ValueError("Each node must be a JSON object")
-            node_id = node.get("id")
-            if not isinstance(node_id, str) or not node_id:
-                raise ValueError("Each node must have a non-empty string 'id'")
-            if node_id in node_map:
-                raise ValueError(f"Duplicate node ID: {node_id}")
-            node_map[node_id] = node
-
-        graph: dict[str, list[str]] = {nid: [] for nid in node_map}
-        parents: dict[str, list[str]] = {nid: [] for nid in node_map}
-        in_degree: dict[str, int] = {nid: 0 for nid in node_map}
-
-        for edge in edges:
-            if not isinstance(edge, (list, tuple)) or len(edge) != 2:
-                raise ValueError("Each edge must be a 2-element list [source_id, target_id]")
-            src, tgt = edge
-            if src not in graph or tgt not in graph:
-                raise ValueError(f"Edge {src} -> {tgt} references an unknown node")
-            if src == tgt:
-                raise ValueError(f"Self-loop detected on node {src}")
+        node_map = {n["id"]: n for n in nodes}
+        graph = {nid: [] for nid in node_map}
+        parents = {nid: [] for nid in node_map}
+        in_degree = {nid: 0 for nid in node_map}
+        for src, tgt in edges:
+            if src not in graph or tgt not in graph or src == tgt:
+                raise ValueError(f"Invalid edge: {src} -> {tgt}")
             graph[src].append(tgt)
             parents[tgt].append(src)
             in_degree[tgt] += 1
-
         queue = deque([nid for nid, deg in in_degree.items() if deg == 0])
-        order: list[str] = []
-
+        order = []
         while queue:
             curr = queue.popleft()
             order.append(curr)
@@ -74,111 +45,57 @@ class MultimindOrchestratorTool(Tool):
                 in_degree[nxt] -= 1
                 if in_degree[nxt] == 0:
                     queue.append(nxt)
-
         if len(order) != len(node_map):
             raise ValueError("Cycle detected in workflow graph")
-
         return {"nodes": node_map, "graph": graph, "parents": parents, "order": order}
 
-    def _call_llm(
-        self,
-        client: httpx.Client,
-        default_base_url: str,
-        default_api_key: str,
-        node: dict[str, Any],
-        task: str,
-        context: str,
-    ) -> str:
-        model = str(node.get("model") or "gpt-4o-mini").strip()
-        system_prompt = str(node.get("system_prompt") or "You are a helpful AI assistant.").strip()
-        temperature = float(node.get("temperature", 0.7))
-
-        base_url = self._validate_base_url(str(node.get("base_url") or default_base_url))
-        api_key = str(node.get("api_key") or default_api_key).strip()
+    def _call_llm(self, client: httpx.Client, def_url: str, def_key: str, node: dict[str, Any], task: str, ctx: str, mem: str) -> str:
+        base_url = self._validate_base_url(str(node.get("base_url") or def_url))
+        api_key = str(node.get("api_key") or def_key).strip()
         if not api_key:
-            raise ValueError(f"Node '{node.get('id')}' has no api_key (neither local nor global)")
-
-        user_content = task
-        if context:
-            user_content = f"Task:\n{task}\n\nContext from previous agents:\n{context}"
-
+            raise ValueError(f"Node '{node.get('id')}' has no api_key")
+        blocks = [b for b in (mem, f"Task:\n{task}", f"Context from previous agents:\n{ctx}" if ctx else "") if b]
         payload = {
-            "model": model,
-            "temperature": temperature,
+            "model": str(node.get("model") or "gpt-4o-mini").strip(),
+            "temperature": float(node.get("temperature", 0.7)),
             "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_content},
+                {"role": "system", "content": str(node.get("system_prompt") or "You are a helpful AI assistant.").strip()},
+                {"role": "user", "content": "\n\n".join(blocks)},
             ],
         }
-
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
-
-        response = client.post(f"{base_url}/chat/completions", json=payload, headers=headers)
-        if response.status_code >= 400:
-            raise RuntimeError(f"LLM API request failed with HTTP status {response.status_code}")
-
-        body = response.json()
-        choices = body.get("choices", [])
-        if not choices:
-            raise RuntimeError("LLM API returned empty choices")
-        return str(choices[0].get("message", {}).get("content", "")).strip()
+        res = client.post(f"{base_url}/chat/completions", json=payload, headers={"Authorization": f"Bearer {api_key}"})
+        if res.status_code >= 400:
+            raise RuntimeError(f"LLM API failed with HTTP {res.status_code}")
+        return str(res.json()["choices"][0]["message"]["content"]).strip()
 
     def _invoke(self, tool_parameters: dict[str, Any]) -> Generator[ToolInvokeMessage, None, None]:
         task = str(tool_parameters.get("task") or "").strip()
-        workflow_raw = str(tool_parameters.get("workflow_json") or "").strip()
-        default_api_key = str(tool_parameters.get("api_key") or "").strip()
-        default_base_url = self._validate_base_url(str(tool_parameters.get("base_url") or ""))
-
-        if not task:
-            raise ValueError("Parameter 'task' cannot be empty")
-        if not workflow_raw:
-            raise ValueError("Parameter 'workflow_json' cannot be empty")
-
-        wf = self._parse_workflow(workflow_raw)
-        results: dict[str, str] = {}
-        steps: list[dict[str, Any]] = []
-
+        wf_raw = str(tool_parameters.get("workflow_json") or "").strip()
+        def_key = str(tool_parameters.get("api_key") or "").strip()
+        def_url = self._validate_base_url(str(tool_parameters.get("base_url") or ""))
+        mkey = str(tool_parameters.get("memory_key") or "").strip()
+        if not task or not wf_raw:
+            raise ValueError("task and workflow_json cannot be empty")
+        wf = self._parse_workflow(wf_raw)
+        hist = SESSION_CACHE.get(mkey, []) if mkey else []
+        mem_txt = "Previous memory:\n" + "\n".join(f"- {x['task']}: {x['result']}" for x in hist) if hist else ""
+        results, steps = {}, []
         with httpx.Client(timeout=90.0, verify=True) as client:
-            for node_id in wf["order"]:
-                node = wf["nodes"][node_id]
-                agent_name = str(node.get("name") or node_id)
-
+            for nid in wf["order"]:
+                node = wf["nodes"][nid]
+                name = str(node.get("name") or nid)
                 if not node.get("enabled", True):
-                    steps.append({"node_id": node_id, "agent": agent_name, "status": "skipped", "duration": 0.0})
+                    steps.append({"node_id": nid, "agent": name, "status": "skipped", "duration": 0.0})
                     continue
-
-                active_parents = [pid for pid in wf["parents"][node_id] if pid in results]
-                context = "\n\n".join(
-                    f"Agent {wf['nodes'][pid].get('name', pid)}:\n{results[pid]}"
-                    for pid in active_parents
-                )
-
-                start = time.perf_counter()
-                answer = self._call_llm(client, default_base_url, default_api_key, node, task, context)
-                duration = round(time.perf_counter() - start, 2)
-
-                results[node_id] = answer
-                steps.append({
-                    "node_id": node_id,
-                    "agent": agent_name,
-                    "status": "success",
-                    "duration": duration,
-                    "answer": answer,
-                })
-
-        final_answers = [
-            {"agent": str(wf["nodes"][nid].get("name") or nid), "answer": results[nid]}
-            for nid in wf["order"]
-            if not wf["graph"][nid] and nid in results
-        ]
-
-        summary_text = "\n\n".join(f"### {item['agent']}\n{item['answer']}" for item in final_answers)
-        yield self.create_text_message(summary_text or "No output generated.")
-        yield self.create_json_message({
-            "task": task,
-            "final_answers": final_answers,
-            "steps": steps,
-        })
+                parents = [p for p in wf["parents"][nid] if p in results]
+                ctx = "\n\n".join(f"Agent {wf['nodes'][p].get('name', p)}:\n{results[p]}" for p in parents)
+                t0 = time.perf_counter()
+                ans = self._call_llm(client, def_url, def_key, node, task, ctx, mem_txt if not parents else "")
+                results[nid] = ans
+                steps.append({"node_id": nid, "agent": name, "status": "success", "duration": round(time.perf_counter() - t0, 2), "answer": ans})
+        finals = [{"agent": str(wf["nodes"][k].get("name") or k), "answer": results[k]} for k in wf["order"] if not wf["adj"][k] and k in results]
+        out = "\n\n".join(f"### {i['agent']}\n{i['answer']}" for i in finals) or "No output generated."
+        if mkey:
+            SESSION_CACHE[mkey] = (hist + [{"task": task, "result": out}])[-MAX_MEMORY_ITEMS:]
+        yield self.create_text_message(out)
+        yield self.create_json_message({"task": task, "memory_key": mkey or None, "final_answers": finals, "steps": steps})

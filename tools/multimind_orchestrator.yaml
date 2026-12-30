@@ -1,79 +1,89 @@
 identity:
-  name: "multimind_orchestrator"
-  author: "vmalychenko007-bit"
+  name: multimind_orchestrator
+  author: vmalychenko007-bit
   label:
-    en_US: "MultiMind Orchestrator"
-    zh_Hans: "MultiMind 多智能体编排器"
-    pt_BR: "Orquestrador MultiMind"
-    ja_JP: "MultiMind オーケストレーター"
+    en_US: MultiMind Orchestrator
+    zh_Hans: MultiMind Orchestrator
+    pt_BR: MultiMind Orchestrator
+    ja_JP: MultiMind Orchestrator
 description:
   human:
-    en_US: "Executes a directed acyclic graph (DAG) of AI agents sequentially, passing parent outputs as context to child agents."
-    zh_Hans: "按拓扑顺序执行有向无环图（DAG）中的 AI 智能体，并将父节点的输出作为上下文传递给子节点。"
-    pt_BR: "Executa um grafo acíclico dirigido (DAG) de agentes de IA em ordem topológica."
-    ja_JP: "AI エージェントの有向非巡回グラフ（DAG）をトポロジカル順序で実行します。"
-  llm: "Orchestrates multiple AI agents defined in a DAG JSON structure to solve a complex task step-by-step."
+    en_US: DAG agent orchestrator with per-node API overrides and optional memory_key history.
+    zh_Hans: DAG agent orchestrator with per-node API overrides and optional memory_key history.
+    pt_BR: Orquestrador DAG com API por no e memoria opcional via memory_key.
+    ja_JP: DAG agent orchestrator with per-node API overrides and optional memory_key history.
+  llm: Run multi-agent DAG from workflow_json with optional per-node API and memory_key.
 parameters:
   - name: task
     type: string
     required: true
     label:
-      en_US: "Task / User Prompt"
-      zh_Hans: "任务内容"
-      pt_BR: "Tarefa"
-      ja_JP: "タスク"
+      en_US: Task / User Prompt
+      zh_Hans: Task / User Prompt
+      pt_BR: Task / User Prompt
+      ja_JP: Task / User Prompt
     human_description:
-      en_US: "The main task or question to be solved by the multi-agent workflow."
-      zh_Hans: "需要由多智能体工作流解决的主要任务。"
-      pt_BR: "A tarefa principal a ser resolvida pelo fluxo de agentes."
-      ja_JP: "マルチエージェントワークフローで解決するメインタスク。"
-    llm_description: "The input task or question for the multi-agent pipeline."
+      en_US: Main prompt for the agent graph.
+      zh_Hans: Main prompt for the agent graph.
+      pt_BR: Prompt principal para o grafo de agentes.
+      ja_JP: Main prompt for the agent graph.
     form: llm
   - name: workflow_json
     type: string
     required: true
     label:
-      en_US: "Workflow JSON (nodes & edges)"
-      zh_Hans: "工作流 JSON（节点与连线）"
-      pt_BR: "JSON do Fluxo (nodes e edges)"
-      ja_JP: "ワークフロー JSON"
+      en_US: Workflow JSON (nodes & edges)
+      zh_Hans: Workflow JSON (nodes & edges)
+      pt_BR: Workflow JSON (nodes & edges)
+      ja_JP: Workflow JSON (nodes & edges)
     human_description:
-      en_US: "JSON string containing 'nodes' (id, name, model, system_prompt) and 'edges' ([source_id, target_id])."
-      zh_Hans: "包含 'nodes' 和 'edges' 的 JSON 字符串。"
-      pt_BR: "String JSON contendo 'nodes' e 'edges'."
-      ja_JP: "'nodes' と 'edges' を含む JSON 文字列。"
-    llm_description: "JSON string defining the agent nodes and directed edges."
+      en_US: JSON with nodes (id, name, model, system_prompt, optional base_url/api_key) and edges. Supports memory_key history.
+      zh_Hans: JSON with nodes and edges. Supports memory_key history.
+      pt_BR: JSON com nodes e edges. Suporta historico via memory_key.
+      ja_JP: JSON with nodes and edges. Supports memory_key history.
     form: form
   - name: api_key
     type: string
     required: false
     label:
-      en_US: "LLM API Key"
-      zh_Hans: "LLM API 密钥"
-      pt_BR: "Chave de API LLM"
-      ja_JP: "LLM API キー"
+      en_US: Default LLM API Key
+      zh_Hans: Default LLM API Key
+      pt_BR: Default LLM API Key
+      ja_JP: Default LLM API Key
     human_description:
-      en_US: "API key for your OpenAI-compatible provider (OpenAI, Groq, DeepSeek, OpenRouter)."
-      zh_Hans: "OpenAI 兼容接口的 API 密钥。"
-      pt_BR: "Chave de API para o provedor compatível com OpenAI."
-      ja_JP: "OpenAI 互換プロバイダーの API キー。"
-    llm_description: "API key for authenticating LLM requests."
+      en_US: Fallback API key if not set inside workflow_json nodes.
+      zh_Hans: Fallback API key if not set inside workflow_json nodes.
+      pt_BR: Chave de API padrao opcional.
+      ja_JP: Fallback API key if not set inside workflow_json nodes.
     form: form
   - name: base_url
     type: string
     required: false
-    default: "https://api.openai.com/v1"
+    default: https://https://openai.com
     label:
-      en_US: "API Base URL"
-      zh_Hans: "API 基础地址"
-      pt_BR: "URL Base da API"
-      ja_JP: "API ベース URL"
+      en_US: Default API Base URL
+      zh_Hans: Default API Base URL
+      pt_BR: Default API Base URL
+      ja_JP: Default API Base URL
     human_description:
-      en_US: "Base URL of the OpenAI-compatible API (e.g., https://api.openai.com/v1 or https://api.deepseek.com/v1)."
-      zh_Hans: "OpenAI 兼容 API 的基础 URL。"
-      pt_BR: "URL base da API compatível com OpenAI."
-      ja_JP: "OpenAI 互換 API のベース URL。"
-    llm_description: "Base URL for the chat completions endpoint."
+      en_US: Fallback HTTPS base URL if not overridden per node.
+      zh_Hans: Fallback HTTPS base URL if not overridden per node.
+      pt_BR: URL base HTTPS padrao opcional.
+      ja_JP: Fallback HTTPS base URL if not overridden per node.
+    form: form
+  - name: memory_key
+    type: string
+    required: false
+    label:
+      en_US: Memory Key (Optional)
+      zh_Hans: Memory Key (Optional)
+      pt_BR: Memory Key (Optional)
+      ja_JP: Memory Key (Optional)
+    human_description:
+      en_US: Session key to store and recall previous results across calls.
+      zh_Hans: Session key to store and recall previous results across calls.
+      pt_BR: Chave de sessao para salvar e carregar historico.
+      ja_JP: Session key to store and recall previous results across calls.
     form: form
 extra:
   python:
