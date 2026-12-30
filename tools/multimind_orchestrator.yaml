@@ -59,7 +59,7 @@ parameters:
   - name: base_url
     type: string
     required: false
-    default: https://https://openai.com
+    default: https://api.openai.com/v1
     label:
       en_US: Default API Base URL
       zh_Hans: Default API Base URL

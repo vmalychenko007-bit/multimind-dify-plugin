@@ -7,7 +7,7 @@ import httpx
 from dify_plugin import Tool
 from dify_plugin.entities.tool import ToolInvokeMessage
 
-DEFAULT_BASE_URL = "https://https://openai.com"
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
 MEMORY_DIR = pathlib.Path("/tmp/multimind_memory")
 MAX_HISTORY = 8
 
