@@ -1,4 +1,4 @@
-import json, time
+import json, pathlib, re, time
 from collections import deque
 from collections.abc import Generator
 from typing import Any
@@ -8,8 +8,8 @@ from dify_plugin import Tool
 from dify_plugin.entities.tool import ToolInvokeMessage
 
 DEFAULT_BASE_URL = "https://https://openai.com"
-MAX_MEMORY_ITEMS = 8
-SESSION_CACHE: dict[str, list[dict[str, str]]] = {}
+MEMORY_DIR = pathlib.Path("/tmp/multimind_memory")
+MAX_HISTORY = 8
 
 class MultimindOrchestratorTool(Tool):
     def _validate_base_url(self, raw_url: str) -> str:
@@ -18,6 +18,29 @@ class MultimindOrchestratorTool(Tool):
         if parsed.scheme != "https" or not parsed.netloc:
             raise ValueError(f"base_url must be a valid HTTPS URL (e.g. {DEFAULT_BASE_URL})")
         return url
+
+    def _safe_key(self, raw_key: str) -> str:
+        return re.sub(r"[^a-zA-Z0-9_-]", "", raw_key.strip())
+
+    def _load_memory(self, safe_key: str) -> list[dict[str, Any]]:
+        if not safe_key:
+            return []
+        fpath = MEMORY_DIR / f"{safe_key}.json"
+        if not fpath.exists():
+            return []
+        try:
+            data = json.loads(fpath.read_text(encoding="utf-8"))
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def _save_memory(self, safe_key: str, entry: dict[str, Any], history: list[dict[str, Any]]) -> None:
+        if not safe_key:
+            return
+        MEMORY_DIR.mkdir(parents=True, exist_ok=True)
+        fpath = MEMORY_DIR / f"{safe_key}.json"
+        updated = (history + [entry])[-MAX_HISTORY:]
+        fpath.write_text(json.dumps(updated, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def _parse_workflow(self, workflow_raw: str) -> dict[str, Any]:
         data = json.loads(workflow_raw)
@@ -73,12 +96,17 @@ class MultimindOrchestratorTool(Tool):
         wf_raw = str(tool_parameters.get("workflow_json") or "").strip()
         def_key = str(tool_parameters.get("api_key") or "").strip()
         def_url = self._validate_base_url(str(tool_parameters.get("base_url") or ""))
-        mkey = str(tool_parameters.get("memory_key") or "").strip()
+        raw_mkey = str(tool_parameters.get("memory_key") or "").strip()
         if not task or not wf_raw:
             raise ValueError("task and workflow_json cannot be empty")
         wf = self._parse_workflow(wf_raw)
-        hist = SESSION_CACHE.get(mkey, []) if mkey else []
-        mem_txt = "Previous memory:\n" + "\n".join(f"- {x['task']}: {x['result']}" for x in hist) if hist else ""
+        skey = self._safe_key(raw_mkey)
+        history = self._load_memory(skey)
+        mem_lines = []
+        for item in history:
+            ans_str = "; ".join(f"{a.get('agent')}: {a.get('answer')}" for a in item.get("final_answers", []))
+            mem_lines.append(f"- Task: {item.get('task')}\n  Answers: {ans_str}")
+        mem_txt = "Previous memory:\n" + "\n".join(mem_lines) if mem_lines else ""
         results, steps = {}, []
         with httpx.Client(timeout=90.0, verify=True) as client:
             for nid in wf["order"]:
@@ -95,7 +123,7 @@ class MultimindOrchestratorTool(Tool):
                 steps.append({"node_id": nid, "agent": name, "status": "success", "duration": round(time.perf_counter() - t0, 2), "answer": ans})
         finals = [{"agent": str(wf["nodes"][k].get("name") or k), "answer": results[k]} for k in wf["order"] if not wf["adj"][k] and k in results]
         out = "\n\n".join(f"### {i['agent']}\n{i['answer']}" for i in finals) or "No output generated."
-        if mkey:
-            SESSION_CACHE[mkey] = (hist + [{"task": task, "result": out}])[-MAX_MEMORY_ITEMS:]
+        if skey:
+            self._save_memory(skey, {"task": task, "final_answers": finals, "timestamp": int(time.time())}, history)
         yield self.create_text_message(out)
-        yield self.create_json_message({"task": task, "memory_key": mkey or None, "final_answers": finals, "steps": steps})
+        yield self.create_json_message({"task": task, "memory_key": skey or None, "final_answers": finals, "steps": steps})
