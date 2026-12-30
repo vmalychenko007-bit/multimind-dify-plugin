@@ -1,4 +1,4 @@
-version: 0.0.6
+version: 0.0.7
 type: plugin
 author: vmalychenko007-bit
 name: multimind_orchestrator
@@ -36,6 +36,6 @@ created_at: "2026-12-29T07:58:00Z"
 privacy: PRIVACY.md
 repo: https://github.com/vmalychenko007-bit/multimind-dify-plugin
 tags:
-  - agent
+  - productivity
   - utilities
 contact: vmalychenko007@gmail.com
