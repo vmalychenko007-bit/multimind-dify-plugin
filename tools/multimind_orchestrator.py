@@ -77,6 +77,7 @@ class MultimindOrchestratorTool(Tool):
         api_key = str(node.get("api_key") or def_key).strip()
         if not api_key:
             raise ValueError(f"Node '{node.get('id')}' has no api_key")
+
         blocks = [b for b in (mem, f"Task:\n{task}", f"Context from previous agents:\n{ctx}" if ctx else "") if b]
         payload = {
             "model": str(node.get("model") or "gpt-4o-mini").strip(),
@@ -86,9 +87,17 @@ class MultimindOrchestratorTool(Tool):
                 {"role": "user", "content": "\n\n".join(blocks)},
             ],
         }
-        res = client.post(f"{base_url}/chat/completions", json=payload, headers={"Authorization": f"Bearer {api_key}"})
+
+        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        res = client.post(f"{base_url}/chat/completions", json=payload, headers=headers)
+
         if res.status_code >= 400:
-            raise RuntimeError(f"LLM API failed with HTTP {res.status_code}")
+            key_preview = api_key[:6] + "..." + api_key[-4:] if len(api_key) > 10 else "***"
+            raise RuntimeError(
+                f"LLM API failed with HTTP {res.status_code} "
+                f"(url={base_url}, key={key_preview}): {res.text[:500]}"
+            )
+
         return str(res.json()["choices"][0]["message"]["content"]).strip()
 
     def _invoke(self, tool_parameters: dict[str, Any]) -> Generator[ToolInvokeMessage, None, None]:
@@ -121,7 +130,11 @@ class MultimindOrchestratorTool(Tool):
                 ans = self._call_llm(client, def_url, def_key, node, task, ctx, mem_txt if not parents else "")
                 results[nid] = ans
                 steps.append({"node_id": nid, "agent": name, "status": "success", "duration": round(time.perf_counter() - t0, 2), "answer": ans})
-        finals = [{"agent": str(wf["nodes"][k].get("name") or k), "answer": results[k]} for k in wf["order"] if not wf["adj"][k] and k in results]
+        finals = [
+            {"agent": str(wf["nodes"][k].get("name") or k), "answer": results[k]}
+            for k in wf["order"]
+            if not wf["graph"][k] and k in results
+        ]
         out = "\n\n".join(f"### {i['agent']}\n{i['answer']}" for i in finals) or "No output generated."
         if skey:
             self._save_memory(skey, {"task": task, "final_answers": finals, "timestamp": int(time.time())}, history)
